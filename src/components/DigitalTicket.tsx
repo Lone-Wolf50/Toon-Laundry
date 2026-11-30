@@ -40,7 +40,8 @@ export function DigitalTicket({
   const handleDownloadPng = () => {
     const canvas = document.createElement("canvas");
     const width = 720;
-    const baseHeight = 880 + order.items.length * 44;
+    const hasDiscount = order.discountType !== "none" && order.discountPercent > 0;
+    const baseHeight = 880 + order.items.length * 44 + (hasDiscount ? 40 : 0);
     canvas.width = width;
     canvas.height = baseHeight;
     const ctx = canvas.getContext("2d");
@@ -107,6 +108,18 @@ export function DigitalTicket({
     ctx.stroke();
     ctx.setLineDash([]);
     y += 36;
+
+    if (hasDiscount) {
+      ctx.fillStyle = "#ECFDF5";
+      ctx.fillRect(44, y - 24, width - 88, 34);
+      ctx.fillStyle = "#065F46";
+      ctx.font = "700 17px system-ui, sans-serif";
+      ctx.fillText(`${order.discountPercent}% discount has been added`, 56, y - 2);
+      ctx.textAlign = "right";
+      ctx.fillText(`-${formatCurrency(order.discountAmount)}`, width - 56, y - 2);
+      ctx.textAlign = "left";
+      y += 34;
+    }
 
     ctx.fillStyle = "#264099";
     ctx.font = "800 18px system-ui, sans-serif";
@@ -308,6 +321,14 @@ export function DigitalTicket({
               </span>
             </div>
           </div>
+
+          {/* Discount Added Notice */}
+          {order.discountType !== "none" && order.discountPercent > 0 && (
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 flex items-center justify-between text-xs font-bold text-emerald-800">
+              <span>{order.discountPercent}% discount has been added</span>
+              <span>-{formatCurrency(order.discountAmount)}</span>
+            </div>
+          )}
 
           {/* Line items (including negative discount line when present) */}
           <div className="space-y-2 border-b border-dashed border-slate-200 pb-4">

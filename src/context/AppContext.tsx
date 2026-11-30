@@ -77,7 +77,7 @@ interface AppContextValue {
   unreadCount: number;
   auditLogs: AuditLogEntry[];
   settings: BusinessSettings;
-  toast: { id: string; title: string; body: string } | null;
+  toast: { id: string; title: string; body: string; variant?: "default" | "short" } | null;
   dismissToast: () => void;
   refreshData: () => Promise<void>;
 
@@ -263,21 +263,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [settings, setSettings] = useState<BusinessSettings>(EMPTY_SETTINGS);
-  const [toast, setToast] = useState<{ id: string; title: string; body: string } | null>(null);
+  const [toast, setToast] = useState<{
+    id: string;
+    title: string;
+    body: string;
+    variant?: "default" | "short";
+  } | null>(null);
   const currentUserRef = React.useRef<UserProfile | null>(null);
   const isFetchingRef = React.useRef(false);
+  const channelRef = React.useRef<ReturnType<NonNullable<ReturnType<typeof getBrowserSupabase>>["channel"]> | null>(null);
 
   useEffect(() => {
     currentUserRef.current = currentUser;
   }, [currentUser]);
 
-  const showToast = useCallback((title: string, body: string) => {
-    const id = `toast-${Date.now()}`;
-    setToast({ id, title, body });
-    setTimeout(() => {
-      setToast((prev) => (prev?.id === id ? null : prev));
-    }, 4500);
-  }, []);
+  const showToast = useCallback(
+    (title: string, body = "", variant: "default" | "short" = "default") => {
+      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToast({ id, title, body, variant });
+      setTimeout(
+        () => {
+          setToast((prev) => (prev?.id === id ? null : prev));
+        },
+        variant === "short" ? 7000 : 4500
+      );
+    },
+    []
+  );
 
   const refreshData = useCallback(async () => {
     if (isFetchingRef.current) return;
@@ -491,7 +503,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
 
     const channel = supabase
-      .channel("tinoclean-live")
+      .channel("tinoclean-live", { config: { broadcast: { self: true } } })
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "toon_orders" },
@@ -502,15 +514,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         { event: "INSERT", schema: "public", table: "toon_notifications" },
         (payload) => {
           refreshData();
-          const row = payload.new as { user_id?: string; title?: string; body?: string };
+          const row = payload.new as {
+            user_id?: string;
+            title?: string;
+            body?: string;
+            event_key?: string;
+          };
           const activeUser = currentUserRef.current;
           if (row && activeUser && row.user_id === activeUser.id) {
             playTinocleanTone(activeUser.soundEnabled);
-            showToast(row.title || "Tinoclean Update", row.body || "");
+            if (!row.event_key?.startsWith("manual_discount:")) {
+              showToast(row.title || "Tinoclean Update", row.body || "");
+            }
           }
         }
       )
+      .on("broadcast", { event: "discount_awarded" }, (payload) => {
+        const data = payload.payload as
+          | { customerId?: string; name?: string; percent?: number }
+          | undefined;
+        const activeUser = currentUserRef.current;
+        const isRecipient = Boolean(
+          activeUser && data?.customerId && activeUser.id === data.customerId
+        );
+        const firstName = (data?.name || "Someone").trim().split(/\s+/)[0] || "Someone";
+        const pct = data?.percent ?? 10;
+        showToast(
+          isRecipient ? `You got ${pct}% off!` : `${firstName} got ${pct}% off!`,
+          "",
+          "short"
+        );
+      })
       .subscribe();
+    channelRef.current = channel;
 
     const onSwMessage = (event: MessageEvent) => {
       if (event.data?.type === "TINOCLEAN_PUSH_RECEIVED") {
@@ -528,6 +564,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       authSub.subscription.unsubscribe();
+      channelRef.current = null;
       supabase.removeChannel(channel);
       if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
         navigator.serviceWorker.removeEventListener("message", onSwMessage);
@@ -608,7 +645,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           }),
         }).catch(() => {});
 
-        if (currentUser?.id === uid) {
+        if (currentUser?.id === uid && !params.eventKey.startsWith("manual_discount:")) {
           playTinocleanTone(currentUser.soundEnabled);
           showToast(params.title, params.body);
         }
@@ -1409,12 +1446,74 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const target = users.find((u) => u.id === customerId);
     if (!target) return { ok: false, error: "Customer not found." };
 
-    const nextCount = Math.max(0, target.manualDiscountsAvailable + delta);
+    const now = new Date().toISOString();
+    let nextCount = Math.max(0, target.manualDiscountsAvailable + delta);
+    let appliedOrder: LaundryOrder | undefined;
+
+    if (delta > 0 && settings.discountPercent > 0) {
+      const eligibleOrder = orders.find(
+        (o) =>
+          o.customerId === customerId &&
+          o.status !== "cancelled" &&
+          o.paymentStatus !== "paid" &&
+          o.discountType === "none" &&
+          o.subtotalAmount > 0
+      );
+
+      if (eligibleOrder) {
+        const discountPercent = settings.discountPercent;
+        const discountAmount = Number(
+          ((eligibleOrder.subtotalAmount * discountPercent) / 100).toFixed(2)
+        );
+        const totalAmount = Math.max(
+          0,
+          Number((eligibleOrder.subtotalAmount - discountAmount).toFixed(2))
+        );
+        const nextBalance = Math.max(
+          0,
+          Number((totalAmount - eligibleOrder.amountPaid).toFixed(2))
+        );
+        const nextPayStatus =
+          nextBalance === 0 ? "paid" : eligibleOrder.amountPaid > 0 ? "partially_paid" : "unpaid";
+
+        const { error: orderErr } = await supabase
+          .from("toon_orders")
+          .update({
+            discount_type: "manual",
+            discount_percent: discountPercent,
+            discount_amount: discountAmount,
+            total_amount: totalAmount,
+            payment_status: nextPayStatus,
+            updated_at: now,
+          })
+          .eq("id", eligibleOrder.id);
+
+        if (orderErr) return { ok: false, error: orderErr.message };
+
+        await supabase.from("toon_order_items").insert({
+          order_id: eligibleOrder.id,
+          service_id: null,
+          service_name: null,
+          label: `Special discount ${discountPercent}%`,
+          actual_weight_kg: null,
+          billable_weight_kg: null,
+          quantity: 1,
+          unit_label: "discount",
+          unit_price: -discountAmount,
+          line_total: -discountAmount,
+          item_type: "discount",
+        });
+
+        appliedOrder = eligibleOrder;
+        nextCount = Math.max(0, nextCount - 1);
+      }
+    }
+
     const { error } = await supabase
       .from("toon_profiles")
       .update({
         manual_discounts_available: nextCount,
-        updated_at: new Date().toISOString(),
+        updated_at: now,
       })
       .eq("id", customerId);
 
@@ -1430,6 +1529,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         customer_name: target.fullName,
         delta,
         new_count: nextCount,
+        applied_order_id: appliedOrder?.id || null,
+        applied_tag_number: appliedOrder?.tagNumber || null,
         reason: reason.trim(),
       },
     });
@@ -1437,10 +1538,32 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (delta > 0) {
       await createAndDispatchNotification({
         recipientIds: [customerId],
+        orderId: appliedOrder?.id,
+        tagNumber: appliedOrder?.tagNumber,
         title: `${settings.discountPercent}% Tinoclean Discount Added!`,
-        body: `You have been awarded a ${settings.discountPercent}% discount for your next order (${reason.trim()}).`,
+        body: appliedOrder
+          ? `A ${settings.discountPercent}% discount has been added to ticket ${appliedOrder.tagNumber} (${reason.trim()}).`
+          : `You have been awarded a ${settings.discountPercent}% discount for your next order (${reason.trim()}).`,
         eventKey: `manual_discount:${Date.now()}`,
       });
+
+      const firstName = target.fullName.trim().split(/\s+/)[0] || "A customer";
+      if (channelRef.current) {
+        await channelRef.current.send({
+          type: "broadcast",
+          event: "discount_awarded",
+          payload: { customerId, name: firstName, percent: settings.discountPercent },
+        });
+      } else {
+        const isRecipient = currentUser?.id === customerId;
+        showToast(
+          isRecipient
+            ? `You got ${settings.discountPercent}% off!`
+            : `${firstName} got ${settings.discountPercent}% off!`,
+          "",
+          "short"
+        );
+      }
     }
 
     await refreshData();
