@@ -136,7 +136,7 @@ export default function OrderDetailPage() {
 
           {/* Digital Ticket & Receipt (Section 9.2) */}
           <div className="lg:col-span-3 space-y-6">
-            <DigitalTicket order={order} settings={settings} />
+            <DigitalTicket order={order} settings={settings} clientMode />
             <LeaveReviewCard orderId={order.id} defaultTag={order.tagNumber} />
           </div>
         </div>

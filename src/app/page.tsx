@@ -16,6 +16,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { InstallAppBanner } from "@/components/InstallAppBanner";
 import { PublicLandingPage } from "@/components/PublicLandingPage";
+import { ReviewsCarousel } from "@/components/ReviewsCarousel";
 import { ServiceIcon } from "@/components/ServiceIcon";
 import { SetupRequiredBanner } from "@/components/SetupRequiredBanner";
 import { useApp } from "@/context/AppContext";
@@ -305,6 +306,9 @@ export default function HomePage() {
 
         {/* Install PWA Prompt */}
         <InstallAppBanner />
+
+        {/* Customer Reviews Carousel */}
+        <ReviewsCarousel />
       </div>
     </AppShell>
   );

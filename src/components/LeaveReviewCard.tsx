@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CheckCircle2, MessageSquarePlus, Star } from "lucide-react";
 import { useApp } from "@/context/AppContext";
 
@@ -16,9 +16,18 @@ export function LeaveReviewCard({
   const [comment, setComment] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const [err, setErr] = useState("");
 
-  if (!currentUser) return null;
+  useEffect(() => {
+    if (orderId && typeof window !== "undefined") {
+      if (localStorage.getItem(`tinoclean_reviewed_${orderId}`) === "1") {
+        setDismissed(true);
+      }
+    }
+  }, [orderId]);
+
+  if (!currentUser || dismissed) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,13 +55,17 @@ export function LeaveReviewCard({
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        setErr(data.error || "Could not submit your comment.");
+        setErr(data.error || "Could not submit your review.");
         return;
+      }
+      if (orderId && typeof window !== "undefined") {
+        localStorage.setItem(`tinoclean_reviewed_${orderId}`, "1");
       }
       setSubmitted(true);
       setComment("");
+      setTimeout(() => setDismissed(true), 2500);
     } catch {
-      setErr("Network error while sending your comment.");
+      setErr("Network error while sending your review.");
     } finally {
       setSubmitting(false);
     }
@@ -119,7 +132,7 @@ export function LeaveReviewCard({
             disabled={submitting}
             className="btn-tino-primary text-xs px-4 py-2.5 w-full sm:w-auto disabled:opacity-60"
           >
-            {submitting ? "Sending..." : "Send Comment to Admin"}
+            {submitting ? "Submitting..." : "Submit Review"}
           </button>
         </form>
       )}

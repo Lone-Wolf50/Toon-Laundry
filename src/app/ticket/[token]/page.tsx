@@ -26,7 +26,7 @@ export default function PublicTicketPage() {
 
         {order ? (
           <>
-            <DigitalTicket order={order} settings={settings} />
+            <DigitalTicket order={order} settings={settings} clientMode />
             <div className="card-tino p-4 text-center text-xs text-slate-600 no-print">
               Want live wash updates &amp; full order history on your phone?{" "}
               <Link href="/auth/register" className="font-bold text-[#264099] hover:underline">

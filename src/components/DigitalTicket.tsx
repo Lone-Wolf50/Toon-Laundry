@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Check, Copy, Download, MessageCircle, Printer, Share2 } from "lucide-react";
+import { Check, Copy, Download, Loader2, MessageCircle, Printer, Share2 } from "lucide-react";
 import { buildTicketWhatsAppMessage, toWhatsAppNumber } from "@/lib/phone";
 import { formatCurrency } from "@/lib/pricing";
 import { BusinessSettings, LaundryOrder } from "@/lib/types";
@@ -23,12 +23,15 @@ export function DigitalTicket({
   order,
   settings,
   showActions = true,
+  clientMode = false,
 }: {
   order: LaundryOrder;
   settings: BusinessSettings;
   showActions?: boolean;
+  clientMode?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   const isPaid = order.paymentStatus === "paid" && order.balanceDue === 0;
   const lastPayment = order.payments[order.payments.length - 1];
@@ -38,7 +41,10 @@ export function DigitalTicket({
       : `/ticket/${order.publicToken}`;
 
   const handleDownloadPng = () => {
-    const canvas = document.createElement("canvas");
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const canvas = document.createElement("canvas");
     const width = 720;
     const hasDiscount = order.discountType !== "none" && order.discountPercent > 0;
     const baseHeight = 880 + order.items.length * 44 + (hasDiscount ? 40 : 0);
@@ -188,10 +194,13 @@ export function DigitalTicket({
     ctx.font = "900 46px system-ui, sans-serif";
     ctx.fillText(order.tagNumber, width / 2, y + 100);
 
-    const link = document.createElement("a");
-    link.download = `Tinoclean-${order.tagNumber.replace(/\s+#/, "-")}.png`;
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+      const link = document.createElement("a");
+      link.download = `Tinoclean-${order.tagNumber.replace(/\s+#/, "-")}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    } finally {
+      setTimeout(() => setDownloading(false), 700);
+    }
   };
 
   const handleShare = async () => {
@@ -418,43 +427,56 @@ export function DigitalTicket({
           <button
             type="button"
             onClick={handleDownloadPng}
-            className="btn-tino-primary text-xs px-4 py-2.5"
+            disabled={downloading}
+            className="btn-tino-primary text-xs px-4 py-2.5 disabled:opacity-70"
           >
-            <Download className="w-4 h-4" />
-            Download Image (PNG)
+            {downloading ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Download className="w-4 h-4" />
+            )}
+            {downloading ? "Downloading..." : "Download Image (PNG)"}
           </button>
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="btn-tino-secondary text-xs px-4 py-2.5"
-          >
-            <Printer className="w-4 h-4" />
-            Save / Print PDF
-          </button>
-          <button
-            type="button"
-            onClick={handleSendToCustomerWhatsApp}
-            className="inline-flex items-center justify-center gap-1.5 rounded-[14px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 shadow-sm transition cursor-pointer"
-          >
-            <MessageCircle className="w-4 h-4" />
-            Send to Customer WhatsApp
-          </button>
-          <button
-            type="button"
-            onClick={handleShare}
-            className="btn-tino-secondary text-xs px-4 py-2.5"
-          >
-            <Share2 className="w-4 h-4" />
-            Share
-          </button>
-          <button
-            type="button"
-            onClick={handleCopyLink}
-            className="btn-tino-secondary text-xs px-4 py-2.5"
-          >
-            {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
-            {copied ? "Link Copied!" : "Copy Ticket Link"}
-          </button>
+          {!(clientMode && order.status === "completed") && (
+            <>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="btn-tino-secondary text-xs px-4 py-2.5"
+              >
+                <Printer className="w-4 h-4" />
+                Save / Print PDF
+              </button>
+              <button
+                type="button"
+                onClick={handleSendToCustomerWhatsApp}
+                className="inline-flex items-center justify-center gap-1.5 rounded-[14px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-4 py-2.5 shadow-sm transition cursor-pointer"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Send to Customer WhatsApp
+              </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                className="btn-tino-secondary text-xs px-4 py-2.5"
+              >
+                <Share2 className="w-4 h-4" />
+                Share
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="btn-tino-secondary text-xs px-4 py-2.5"
+              >
+                {copied ? (
+                  <Check className="w-4 h-4 text-emerald-600" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )}
+                {copied ? "Link Copied!" : "Copy Ticket Link"}
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
