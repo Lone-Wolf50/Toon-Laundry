@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { InstallAppBanner } from "./InstallAppBanner";
 import { MomoHelpCard } from "./MomoHelpCard";
+import { ReviewsCarousel } from "./ReviewsCarousel";
 import { ServiceIcon } from "./ServiceIcon";
 import { TinocleanLogo } from "./TinocleanLogo";
 import { useApp } from "@/context/AppContext";
@@ -432,6 +433,9 @@ export function PublicLandingPage() {
 
         {/* PWA Install Prompt */}
         <InstallAppBanner />
+
+        {/* 7. CUSTOMER REVIEWS CAROUSEL */}
+        <ReviewsCarousel />
       </main>
 
       {/* Footer */}

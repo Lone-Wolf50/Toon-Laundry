@@ -219,3 +219,18 @@ export interface BusinessSettings {
   dailySummaryEmail: string;
   dailySummaryHour: number;
 }
+
+export type ReviewStatus = "pending" | "published" | "rejected";
+
+export interface CustomerReview {
+  id: string;
+  customerId?: string;
+  orderId?: string;
+  customerName: string;
+  customerTag?: string;
+  rating: number;
+  comment: string;
+  status: ReviewStatus;
+  createdAt: string;
+  publishedAt?: string;
+}

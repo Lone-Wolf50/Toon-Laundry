@@ -57,6 +57,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Explicitly delete all child records so no payments/items/history/notifications remain in calculations
+    await Promise.all([
+      admin.from("toon_payments").delete().eq("order_id", parsed.data.orderId),
+      admin.from("toon_order_items").delete().eq("order_id", parsed.data.orderId),
+      admin.from("toon_order_status_history").delete().eq("order_id", parsed.data.orderId),
+      admin.from("toon_notifications").delete().eq("order_id", parsed.data.orderId),
+    ]);
+
     const { error: delErr } = await admin
       .from("toon_orders")
       .delete()

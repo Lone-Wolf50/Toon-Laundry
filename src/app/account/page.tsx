@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { LeaveReviewCard } from "@/components/LeaveReviewCard";
 import { useApp } from "@/context/AppContext";
 import { parseUpsaStudentEmail } from "@/lib/pricing";
 
@@ -485,6 +486,8 @@ export default function AccountPage() {
             {savedMsg && <span className="text-xs font-bold text-emerald-600">{savedMsg}</span>}
           </div>
         </form>
+
+        <LeaveReviewCard />
 
         <div className="flex justify-center pt-2 pb-4">
           <button

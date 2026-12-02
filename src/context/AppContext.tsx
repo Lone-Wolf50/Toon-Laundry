@@ -354,22 +354,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setCurrentUser(null);
       }
 
-      const mappedPayments: PaymentRecord[] = (payRows || []).map((p) => {
-        const ord = (ordRows || []).find((o) => o.id === p.order_id);
-        const recUser = mappedProfiles.find((u) => u.id === p.recorded_by);
-        return {
-          id: p.id,
-          orderId: p.order_id,
-          tagNumber: ord?.tag_number || "",
-          customerName: ord?.customer_name || "",
-          amount: Number(p.amount),
-          method: p.method,
-          momoReference: p.momo_reference || undefined,
-          recordedBy: recUser?.fullName || "Staff",
-          notes: p.notes || undefined,
-          createdAt: p.created_at,
-        };
-      });
+      const validOrderIds = new Set((ordRows || []).map((o) => o.id));
+      const mappedPayments: PaymentRecord[] = (payRows || [])
+        .filter((p) => validOrderIds.has(p.order_id))
+        .map((p) => {
+          const ord = (ordRows || []).find((o) => o.id === p.order_id);
+          const recUser = mappedProfiles.find((u) => u.id === p.recorded_by);
+          return {
+            id: p.id,
+            orderId: p.order_id,
+            tagNumber: ord?.tag_number || "",
+            customerName: ord?.customer_name || "",
+            amount: Number(p.amount),
+            method: p.method,
+            momoReference: p.momo_reference || undefined,
+            recordedBy: recUser?.fullName || "Staff",
+            notes: p.notes || undefined,
+            createdAt: p.created_at,
+          };
+        });
       setPayments(mappedPayments);
 
       const mappedOrders: LaundryOrder[] = (ordRows || []).map((o) => {
@@ -763,40 +766,67 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ? new Date(now.getTime() + turnaroundHours * 3600 * 1000).toISOString()
       : null;
 
-    const { data: insertedOrder, error: ordErr } = await supabase
+    let nextTagSeq: number | undefined;
+    try {
+      const tagRes = await fetch("/api/orders/next-tag");
+      const tagJson = await tagRes.json();
+      if (tagRes.ok && tagJson.ok && typeof tagJson.nextTagSeq === "number") {
+        nextTagSeq = tagJson.nextTagSeq;
+      }
+    } catch {
+      // Fall back to DB sequence default
+    }
+
+    const orderInsertPayload = {
+      ...(nextTagSeq ? { tag_seq: nextTagSeq } : {}),
+      customer_id: customer?.id || input.customerId || null,
+      customer_name: input.customerName.trim(),
+      customer_phone: input.customerPhone.trim(),
+      customer_email: input.customerEmail?.trim() || customer?.email || null,
+      is_walk_in: Boolean(input.isWalkIn),
+      fulfilment_method: input.fulfilmentMethod,
+      pickup_address: input.pickupAddress || null,
+      pickup_scheduled_at: input.pickupScheduledAt || null,
+      delivery_address: input.deliveryAddress || null,
+      delivery_scheduled_at: input.deliveryScheduledAt || null,
+      drop_off_scheduled_at: input.dropOffScheduledAt || null,
+      special_instructions: input.specialInstructions || null,
+      estimated_weight_kg: calc.totalActualWeightKg,
+      actual_weight_kg: input.isActualWeight ? calc.totalActualWeightKg : null,
+      billable_bracket_kg: calc.totalBillableWeightKg,
+      applied_category: category,
+      applied_tariff_amount: calc.appliedTariffAmount,
+      subtotal_amount: calc.subtotalAmount,
+      discount_type: calc.discountType,
+      discount_percent: calc.discountPercent,
+      discount_amount: calc.discountAmount,
+      total_amount: calc.totalAmount,
+      amount_paid: 0,
+      payment_status: "unpaid",
+      status: isReceivedNow ? "laundry_received" : "order_placed",
+      received_at: isReceivedNow ? now.toISOString() : null,
+      ready_by: readyBy,
+      ticket_issued_at: isReceivedNow ? now.toISOString() : null,
+    };
+
+    let { data: insertedOrder, error: ordErr } = await supabase
       .from("toon_orders")
-      .insert({
-        customer_id: customer?.id || input.customerId || null,
-        customer_name: input.customerName.trim(),
-        customer_phone: input.customerPhone.trim(),
-        customer_email: input.customerEmail?.trim() || customer?.email || null,
-        is_walk_in: Boolean(input.isWalkIn),
-        fulfilment_method: input.fulfilmentMethod,
-        pickup_address: input.pickupAddress || null,
-        pickup_scheduled_at: input.pickupScheduledAt || null,
-        delivery_address: input.deliveryAddress || null,
-        delivery_scheduled_at: input.deliveryScheduledAt || null,
-        drop_off_scheduled_at: input.dropOffScheduledAt || null,
-        special_instructions: input.specialInstructions || null,
-        estimated_weight_kg: calc.totalActualWeightKg,
-        actual_weight_kg: input.isActualWeight ? calc.totalActualWeightKg : null,
-        billable_bracket_kg: calc.totalBillableWeightKg,
-        applied_category: category,
-        applied_tariff_amount: calc.appliedTariffAmount,
-        subtotal_amount: calc.subtotalAmount,
-        discount_type: calc.discountType,
-        discount_percent: calc.discountPercent,
-        discount_amount: calc.discountAmount,
-        total_amount: calc.totalAmount,
-        amount_paid: 0,
-        payment_status: "unpaid",
-        status: isReceivedNow ? "laundry_received" : "order_placed",
-        received_at: isReceivedNow ? now.toISOString() : null,
-        ready_by: readyBy,
-        ticket_issued_at: isReceivedNow ? now.toISOString() : null,
-      })
+      .insert(orderInsertPayload)
       .select("*")
       .single();
+
+    if (ordErr && ordErr.code === "23505" && nextTagSeq) {
+      // Retry once without explicit tag_seq if a concurrent insert claimed it
+      const { tag_seq: _ignored, ...fallbackPayload } = orderInsertPayload;
+      void _ignored;
+      const retry = await supabase
+        .from("toon_orders")
+        .insert(fallbackPayload)
+        .select("*")
+        .single();
+      insertedOrder = retry.data;
+      ordErr = retry.error;
+    }
 
     if (ordErr || !insertedOrder) {
       return { ok: false, error: ordErr?.message || "Failed to place order." };
@@ -1266,6 +1296,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (!res.ok || !data.ok) {
         return { ok: false, error: data.error || "Failed to delete order." };
       }
+      setOrders((prev) => prev.filter((o) => o.id !== orderId));
+      setPayments((prev) => prev.filter((p) => p.orderId !== orderId));
       await refreshData();
       return { ok: true };
     } catch {

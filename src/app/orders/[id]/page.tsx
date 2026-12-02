@@ -6,6 +6,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, CheckCircle2, Circle, Clock, MapPin } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { DigitalTicket } from "@/components/DigitalTicket";
+import { LeaveReviewCard } from "@/components/LeaveReviewCard";
 import { useApp } from "@/context/AppContext";
 import { getFulfilmentLabel, getWorkflowMilestones, ORDER_STATUS_META } from "@/lib/workflow";
 
@@ -134,8 +135,9 @@ export default function OrderDetailPage() {
           </div>
 
           {/* Digital Ticket & Receipt (Section 9.2) */}
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-3 space-y-6">
             <DigitalTicket order={order} settings={settings} />
+            <LeaveReviewCard orderId={order.id} defaultTag={order.tagNumber} />
           </div>
         </div>
       </div>
