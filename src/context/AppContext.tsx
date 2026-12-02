@@ -498,6 +498,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (!newest.eventKey?.startsWith("manual_discount:")) {
             showToast(newest.title, newest.body);
           }
+          if (
+            typeof window !== "undefined" &&
+            "Notification" in window &&
+            Notification.permission === "granted"
+          ) {
+            const opts: NotificationOptions = {
+              body: newest.body,
+              icon: "/icons/icon-192.png",
+              badge: "/icons/icon-192.png",
+              tag: newest.eventKey || newest.id,
+            };
+            if ("serviceWorker" in navigator) {
+              navigator.serviceWorker.ready
+                .then((reg) => reg.showNotification(newest.title, opts))
+                .catch(() => new Notification(newest.title, opts));
+            } else {
+              new Notification(newest.title, opts);
+            }
+          }
         }
       }
 
@@ -566,6 +585,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         (payload) => {
           refreshData();
           const row = payload.new as {
+            id?: string;
             user_id?: string;
             title?: string;
             body?: string;
@@ -573,6 +593,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           };
           const activeUser = currentUserRef.current;
           if (row && activeUser && row.user_id === activeUser.id) {
+            if (row.id) seenNotificationIdsRef.current?.add(row.id);
             const nowMs = Date.now();
             if (nowMs - lastChimeRef.current > 2000) {
               lastChimeRef.current = nowMs;

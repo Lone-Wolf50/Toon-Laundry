@@ -62,48 +62,50 @@ export function PushPermissionBanner() {
   };
 
   return (
-    <div className="mb-4 rounded-2xl bg-gradient-to-r from-[#264099] to-[#02A1DB] text-white p-3.5 sm:px-5 shadow-md flex items-center justify-between gap-3 no-print">
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-          <BellRing className="w-5 h-5" />
-        </div>
-        <div className="min-w-0">
-          <div className="text-xs sm:text-sm font-extrabold">
-            {isStaffOrAdmin
-              ? "Allow Order Alerts & Sound"
-              : "Enable Notifications & Red App Icon Badge"}
+    <div className="fixed inset-0 z-50 bg-[#0B2049]/45 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+      <div className="card-tino w-full max-w-sm bg-white p-5 shadow-2xl space-y-4 animate-in fade-in zoom-in-95">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-tino-gradient text-white flex items-center justify-center shrink-0">
+              <BellRing className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-extrabold text-[#0B2049]">
+                {isStaffOrAdmin ? "Allow Order Notifications?" : "Allow Tinoclean Notifications?"}
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {isStaffOrAdmin
+                  ? "Get instant popups and sound alerts whenever a new laundry order comes in."
+                  : "Get instant laundry updates, sound alerts, and unread badges on your app icon."}
+              </p>
+            </div>
           </div>
-          <p className="text-[11px] sm:text-xs text-sky-100 truncate sm:whitespace-normal">
-            {isStaffOrAdmin
-              ? "Allow notifications so you hear the Tinoclean sound whenever a new order comes in."
-              : "Get instant laundry alerts, sound, and the unread count badge on your home screen icon."}
-          </p>
+          <button
+            type="button"
+            onClick={handleDismiss}
+            aria-label="Close"
+            className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
-      </div>
 
-      <div className="flex items-center gap-2 shrink-0">
-        <button
-          type="button"
-          onClick={handleAllow}
-          className="rounded-xl bg-white text-[#264099] hover:bg-sky-50 px-3 py-1.5 text-xs font-extrabold shadow-xs cursor-pointer"
-        >
-          Allow
-        </button>
-        <button
-          type="button"
-          onClick={handleBlock}
-          className="rounded-xl bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 text-xs font-bold cursor-pointer"
-        >
-          Block
-        </button>
-        <button
-          type="button"
-          onClick={handleDismiss}
-          aria-label="Dismiss"
-          className="text-white/80 hover:text-white p-1 cursor-pointer"
-        >
-          <X className="w-4 h-4" />
-        </button>
+        <div className="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onClick={handleBlock}
+            className="rounded-xl border border-slate-200 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2 text-xs font-bold cursor-pointer"
+          >
+            Block
+          </button>
+          <button
+            type="button"
+            onClick={handleAllow}
+            className="btn-tino-primary px-5 py-2 text-xs font-extrabold cursor-pointer"
+          >
+            Allow
+          </button>
+        </div>
       </div>
     </div>
   );
