@@ -12,6 +12,7 @@ import {
   Home,
   LayoutDashboard,
   LogIn,
+  Megaphone,
   MessageSquareQuote,
   Package,
   PlusCircle,
@@ -24,6 +25,7 @@ import {
   UserCog,
 } from "lucide-react";
 import { useApp } from "@/context/AppContext";
+import { AnnouncementBanner } from "./AnnouncementBanner";
 import { PushPermissionBanner } from "./PushPermissionBanner";
 import { SetupRequiredBanner } from "./SetupRequiredBanner";
 import { TinocleanLogo } from "./TinocleanLogo";
@@ -86,6 +88,7 @@ export function AppShell({
     { href: "/tc-ops-m9x4k7p2/pricing", label: "Services & Pricing", icon: Tag },
     { href: "/tc-ops-m9x4k7p2/payments", label: "Payments", icon: CreditCard },
     { href: "/tc-ops-m9x4k7p2/reviews", label: "Reviews", icon: MessageSquareQuote },
+    { href: "/tc-ops-m9x4k7p2/announcements", label: "Announcements", icon: Megaphone },
     { href: "/tc-ops-m9x4k7p2/staff", label: "Staff", icon: UserCog },
     { href: "/tc-ops-m9x4k7p2/reports", label: "Reports", icon: BarChart3 },
     { href: "/tc-ops-m9x4k7p2/settings", label: "Settings", icon: Settings },
@@ -369,6 +372,7 @@ export function AppShell({
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 pb-24 md:pb-10">
         <PushPermissionBanner />
+        <AnnouncementBanner />
         {children}
       </main>
 

@@ -19,6 +19,7 @@ import {
   Truck,
   UserPlus,
 } from "lucide-react";
+import { AnnouncementBanner } from "./AnnouncementBanner";
 import { InstallAppBanner } from "./InstallAppBanner";
 import { MomoHelpCard } from "./MomoHelpCard";
 import { ReviewsCarousel } from "./ReviewsCarousel";
@@ -72,6 +73,7 @@ export function PublicLandingPage() {
       </header>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-14">
+        <AnnouncementBanner />
         {/* 1. HERO SECTION */}
         <section className="relative overflow-hidden rounded-[26px] bg-[#0B2049] text-white p-6 sm:p-10 shadow-xl">
           <div className="absolute -right-16 -top-16 w-72 h-72 rounded-full bg-[#02A1DB]/25 blur-3xl pointer-events-none" />

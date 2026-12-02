@@ -271,6 +271,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   } | null>(null);
   const currentUserRef = React.useRef<UserProfile | null>(null);
   const isFetchingRef = React.useRef(false);
+  const lastChimeRef = React.useRef<number>(0);
   const channelRef = React.useRef<ReturnType<NonNullable<ReturnType<typeof getBrowserSupabase>>["channel"]> | null>(null);
 
   useEffect(() => {
@@ -510,7 +511,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "toon_orders" },
-        () => refreshData()
+        (payload) => {
+          refreshData();
+          if (payload.eventType === "INSERT") {
+            const activeUser = currentUserRef.current;
+            if (activeUser && (activeUser.role === "admin" || activeUser.role === "staff")) {
+              const nowMs = Date.now();
+              if (nowMs - lastChimeRef.current > 2000) {
+                lastChimeRef.current = nowMs;
+                playTinocleanTone(activeUser.soundEnabled);
+                const ord = payload.new as { tag_number?: string; customer_name?: string };
+                showToast(
+                  `New Order ${ord?.tag_number || ""}`.trim(),
+                  ord?.customer_name ? `From ${ord.customer_name}` : "New laundry order received."
+                );
+              }
+            }
+          }
+        }
       )
       .on(
         "postgres_changes",
@@ -525,7 +543,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           };
           const activeUser = currentUserRef.current;
           if (row && activeUser && row.user_id === activeUser.id) {
-            playTinocleanTone(activeUser.soundEnabled);
+            const nowMs = Date.now();
+            if (nowMs - lastChimeRef.current > 2000) {
+              lastChimeRef.current = nowMs;
+              playTinocleanTone(activeUser.soundEnabled);
+            }
             if (!row.event_key?.startsWith("manual_discount:")) {
               showToast(row.title || "Tinoclean Update", row.body || "");
             }

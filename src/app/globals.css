@@ -122,6 +122,25 @@ body {
   background: #dfeef9;
 }
 
+@keyframes tino-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-tino-marquee {
+  display: flex;
+  width: max-content;
+  animation: tino-marquee 30s linear infinite;
+}
+
+.animate-tino-marquee:hover {
+  animation-play-state: paused;
+}
+
 @media print {
   body {
     background: #ffffff !important;

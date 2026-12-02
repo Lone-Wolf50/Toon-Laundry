@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { BellRing, X } from "lucide-react";
 import { useApp } from "@/context/AppContext";
-import { subscribeToWebPush } from "@/lib/pwa";
+import { playTinocleanTone, subscribeToWebPush } from "@/lib/pwa";
 
 export function PushPermissionBanner() {
   const { currentUser, updateProfile } = useApp();
@@ -15,7 +15,8 @@ export function PushPermissionBanner() {
       return;
     }
     const dismissed = sessionStorage.getItem("tc_push_banner_dismissed") === "1";
-    if (!dismissed && Notification.permission === "default") {
+    const blocked = localStorage.getItem(`tc_push_blocked_${currentUser.id}`) === "1";
+    if (!dismissed && !blocked && Notification.permission === "default") {
       setVisible(true);
     } else {
       setVisible(false);
@@ -24,11 +25,23 @@ export function PushPermissionBanner() {
 
   if (!visible || !currentUser) return null;
 
-  const handleEnable = async () => {
+  const isStaffOrAdmin = currentUser.role === "admin" || currentUser.role === "staff";
+
+  const handleAllow = async () => {
+    // Unlock audio on user gesture so incoming order chimes play reliably
+    playTinocleanTone(true);
     const res = await subscribeToWebPush(currentUser.id);
     if (res.ok) {
-      await updateProfile({ pushNotificationsEnabled: true });
+      await updateProfile({ pushNotificationsEnabled: true, soundEnabled: true });
+    } else {
+      await updateProfile({ soundEnabled: true });
     }
+    setVisible(false);
+  };
+
+  const handleBlock = async () => {
+    localStorage.setItem(`tc_push_blocked_${currentUser.id}`, "1");
+    await updateProfile({ pushNotificationsEnabled: false });
     setVisible(false);
   };
 
@@ -45,10 +58,14 @@ export function PushPermissionBanner() {
         </div>
         <div className="min-w-0">
           <div className="text-xs sm:text-sm font-extrabold">
-            Enable Notifications &amp; Red App Icon Badge
+            {isStaffOrAdmin
+              ? "Allow Order Alerts & Sound"
+              : "Enable Notifications & Red App Icon Badge"}
           </div>
           <p className="text-[11px] sm:text-xs text-sky-100 truncate sm:whitespace-normal">
-            Get instant laundry alerts, sound, and the unread count badge on your home screen icon.
+            {isStaffOrAdmin
+              ? "Allow notifications so you hear the Tinoclean sound whenever a new order comes in."
+              : "Get instant laundry alerts, sound, and the unread count badge on your home screen icon."}
           </p>
         </div>
       </div>
@@ -56,10 +73,17 @@ export function PushPermissionBanner() {
       <div className="flex items-center gap-2 shrink-0">
         <button
           type="button"
-          onClick={handleEnable}
+          onClick={handleAllow}
           className="rounded-xl bg-white text-[#264099] hover:bg-sky-50 px-3 py-1.5 text-xs font-extrabold shadow-xs cursor-pointer"
         >
           Allow
+        </button>
+        <button
+          type="button"
+          onClick={handleBlock}
+          className="rounded-xl bg-white/15 hover:bg-white/25 text-white px-3 py-1.5 text-xs font-bold cursor-pointer"
+        >
+          Block
         </button>
         <button
           type="button"
