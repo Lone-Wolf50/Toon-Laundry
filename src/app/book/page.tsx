@@ -71,9 +71,13 @@ function BookOrderForm() {
     }
 
     const finalName = customerName.trim() || currentUser?.fullName || "";
-    const finalPhone = customerPhone.trim() || currentUser?.phone || "";
+    const finalPhone = (customerPhone.trim() || currentUser?.phone || "").replace(/\D/g, "");
     if (!finalName || !finalPhone) {
-      setError("Please enter your name and phone number.");
+      setError("Please enter your name and WhatsApp phone number.");
+      return;
+    }
+    if (finalPhone.length !== 10) {
+      setError("WhatsApp phone number must be strictly 10 digits (e.g. 0551750854).");
       return;
     }
     if ((fulfilmentMethod === "pickup" || fulfilmentMethod === "delivery") && !address.trim()) {
@@ -234,11 +238,12 @@ function BookOrderForm() {
               <input
                 type="tel"
                 inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={15}
+                pattern="\d{10}"
+                minLength={10}
+                maxLength={10}
                 required
                 value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, ""))}
+                onChange={(e) => setCustomerPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
                 placeholder="0551750854"
                 className="input-tino"
               />

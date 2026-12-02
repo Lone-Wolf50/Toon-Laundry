@@ -87,9 +87,14 @@ export default function AccountPage() {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanPhone = phone.replace(/\D/g, "");
+    if (cleanPhone && cleanPhone.length !== 10) {
+      setSavedMsg("WhatsApp number must be strictly 10 digits.");
+      return;
+    }
     const res = await updateProfile({
       fullName: fullName.trim() || currentUser.fullName,
-      phone: phone.trim(),
+      phone: cleanPhone,
       defaultAddress: defaultAddress.trim(),
     });
     if (res.ok) {
@@ -454,10 +459,11 @@ export default function AccountPage() {
               <input
                 type="tel"
                 inputMode="numeric"
-                pattern="[0-9]*"
-                maxLength={15}
+                pattern="\d{10}"
+                minLength={10}
+                maxLength={10}
                 value={phone}
-                onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
                 placeholder="0551750854"
                 className="input-tino"
               />

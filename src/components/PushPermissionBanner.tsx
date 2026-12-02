@@ -14,13 +14,24 @@ export function PushPermissionBanner() {
       setVisible(false);
       return;
     }
-    const dismissed = sessionStorage.getItem("tc_push_banner_dismissed") === "1";
-    const blocked = localStorage.getItem(`tc_push_blocked_${currentUser.id}`) === "1";
-    if (!dismissed && !blocked && Notification.permission === "default") {
-      setVisible(true);
-    } else {
-      setVisible(false);
-    }
+    const checkVisibility = () => {
+      const dismissed = sessionStorage.getItem("tc_push_banner_dismissed") === "1";
+      const blocked = localStorage.getItem(`tc_push_blocked_${currentUser.id}`) === "1";
+      if (!dismissed && !blocked && Notification.permission === "default") {
+        setVisible(true);
+      } else {
+        setVisible(false);
+      }
+    };
+    checkVisibility();
+
+    const onInstalled = () => {
+      sessionStorage.removeItem("tc_push_banner_dismissed");
+      localStorage.removeItem(`tc_push_blocked_${currentUser.id}`);
+      checkVisibility();
+    };
+    window.addEventListener("appinstalled", onInstalled);
+    return () => window.removeEventListener("appinstalled", onInstalled);
   }, [currentUser]);
 
   if (!visible || !currentUser) return null;

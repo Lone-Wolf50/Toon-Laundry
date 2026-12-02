@@ -252,13 +252,17 @@ function AdminOrdersContent() {
 
   const handleCreateWalkIn = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!walkName.trim() || !walkPhone.trim()) return;
+    const cleanWalkPhone = walkPhone.replace(/\D/g, "");
+    if (!walkName.trim() || cleanWalkPhone.length !== 10) {
+      setActionErr("Phone number must be strictly 10 digits (e.g. 0551750854).");
+      return;
+    }
     const srvId = walkServiceId || activeServices[0]?.id;
     if (!srvId) return;
 
     const res = await placeOrder({
       customerName: walkName,
-      customerPhone: walkPhone,
+      customerPhone: cleanWalkPhone,
       isWalkIn: true,
       fulfilmentMethod: walkMethod,
       serviceLines: [{ serviceId: srvId, weightKg: Number(walkWeight) || 1.5 }],
@@ -749,11 +753,12 @@ function AdminOrdersContent() {
                 <input
                   type="tel"
                   inputMode="numeric"
-                  pattern="[0-9]*"
-                  maxLength={15}
+                  pattern="\d{10}"
+                  minLength={10}
+                  maxLength={10}
                   required
                   value={walkPhone}
-                  onChange={(e) => setWalkPhone(e.target.value.replace(/\D/g, ""))}
+                  onChange={(e) => setWalkPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
                   placeholder="0551750854"
                   className="input-tino"
                 />

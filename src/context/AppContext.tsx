@@ -272,6 +272,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const currentUserRef = React.useRef<UserProfile | null>(null);
   const isFetchingRef = React.useRef(false);
   const lastChimeRef = React.useRef<number>(0);
+  const seenNotificationIdsRef = React.useRef<Set<string> | null>(null);
   const channelRef = React.useRef<ReturnType<NonNullable<ReturnType<typeof getBrowserSupabase>>["channel"]> | null>(null);
 
   useEffect(() => {
@@ -456,20 +457,49 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       setOrders(mappedOrders);
 
-      setNotifications(
-        (ntfRows || []).map((n) => ({
-          id: n.id,
-          userId: n.user_id,
-          orderId: n.order_id || undefined,
-          tagNumber: n.tag_number || undefined,
-          title: n.title,
-          body: n.body,
-          eventKey: n.event_key,
-          isRead: Boolean(n.is_read),
-          readAt: n.read_at,
-          createdAt: n.created_at,
-        }))
-      );
+      const mappedNotifications: AppNotification[] = (ntfRows || []).map((n) => ({
+        id: n.id,
+        userId: n.user_id,
+        orderId: n.order_id || undefined,
+        tagNumber: n.tag_number || undefined,
+        title: n.title,
+        body: n.body,
+        eventKey: n.event_key,
+        isRead: Boolean(n.is_read),
+        readAt: n.read_at,
+        createdAt: n.created_at,
+      }));
+      setNotifications(mappedNotifications);
+
+      if (seenNotificationIdsRef.current === null) {
+        seenNotificationIdsRef.current = new Set(mappedNotifications.map((n) => n.id));
+      } else {
+        const activeUser = session?.user
+          ? mappedProfiles.find((p) => p.id === session.user.id) || null
+          : null;
+        const unseenForUser = activeUser
+          ? mappedNotifications.filter(
+              (n) =>
+                n.userId === activeUser.id &&
+                !n.isRead &&
+                !seenNotificationIdsRef.current!.has(n.id)
+            )
+          : [];
+        for (const n of mappedNotifications) {
+          seenNotificationIdsRef.current.add(n.id);
+        }
+        if (unseenForUser.length > 0 && activeUser) {
+          const newest = unseenForUser[0];
+          const nowMs = Date.now();
+          if (nowMs - lastChimeRef.current > 2000) {
+            lastChimeRef.current = nowMs;
+            playTinocleanTone(activeUser.soundEnabled);
+          }
+          if (!newest.eventKey?.startsWith("manual_discount:")) {
+            showToast(newest.title, newest.body);
+          }
+        }
+      }
 
       setAuditLogs(
         (audRows || []).map((a) => ({
@@ -587,10 +617,26 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       navigator.serviceWorker.addEventListener("message", onSwMessage);
     }
 
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        refreshData();
+      }
+    };
+    window.addEventListener("focus", onFocusOrVisible);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+    const pollTimer = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        refreshData();
+      }
+    }, 15000);
+
     return () => {
       authSub.subscription.unsubscribe();
       channelRef.current = null;
       supabase.removeChannel(channel);
+      window.removeEventListener("focus", onFocusOrVisible);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+      clearInterval(pollTimer);
       if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
         navigator.serviceWorker.removeEventListener("message", onSwMessage);
       }

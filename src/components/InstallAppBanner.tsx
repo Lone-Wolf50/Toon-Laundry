@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { Download, Share, Smartphone, X } from "lucide-react";
+import { useApp } from "@/context/AppContext";
+import { playTinocleanTone, subscribeToWebPush } from "@/lib/pwa";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -9,6 +11,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export function InstallAppBanner({ compact = false }: { compact?: boolean }) {
+  const { currentUser, updateProfile } = useApp();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isIos, setIsIos] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
@@ -41,6 +44,18 @@ export function InstallAppBanner({ compact = false }: { compact?: boolean }) {
       const choice = await deferredPrompt.userChoice;
       if (choice.outcome === "accepted") {
         setDeferredPrompt(null);
+        if (
+          currentUser &&
+          typeof window !== "undefined" &&
+          "Notification" in window &&
+          Notification.permission === "default"
+        ) {
+          const pushRes = await subscribeToWebPush(currentUser.id);
+          if (pushRes.ok) {
+            playTinocleanTone(true);
+            await updateProfile({ pushNotificationsEnabled: true, soundEnabled: true });
+          }
+        }
       }
     } else if (isIos) {
       setShowIosGuide(true);
